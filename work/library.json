@@ -1,0 +1,23 @@
+[
+    {
+        "type": "book",
+        "author": "никто",
+        "title": "мурзилка",
+        "year": 1999,
+        "borrowed": false
+    },
+    {
+        "type": "dvd",
+        "duration": 666,
+        "title": "фывфыв",
+        "year": 1998,
+        "borrowed": false
+    },
+    {
+        "type": "magazine",
+        "number": 12,
+        "title": "фывфыв",
+        "year": 2000,
+        "borrowed": false
+    }
+]

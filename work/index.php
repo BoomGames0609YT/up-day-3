@@ -1,15 +1,14 @@
 <?php
-// ну тут интерфейс типа контракт кто умеет рисовать карточку
+// интерфейс для карточек кто умеет рисовать тот и подключает
 interface Renderable {
     public function render();
 }
 
-// короче абстрактный класс это типа предок всех изданий
+// абстрактный класс это типа предок всех изданий
 // создать объект напрямую нельзя зато общая логика одна на всех
 abstract class MediaItem {
     public $title;
     public $year;
-    // вот тут про выдачу если на руках то true
     public $isBorrowed = false;
 
     public function __construct($title, $year) {
@@ -59,11 +58,16 @@ class Book extends MediaItem implements Renderable {
     public function render() {
         $t = htmlspecialchars($this->title);
         $a = htmlspecialchars($this->author);
-        $b = $this->isBorrowed ? " на руках" : "";
-        return "<div class='card-item" . ($this->isBorrowed ? " borrowed" : "") . "'>"
-            . "📖 <b>{$t}</b> — {$a} • {$this->getType()}"
-            . " <small>Возраст: {$this->getAge()} лет{$b}</small>"
-            . "</div>";
+        $status = "";
+        if ($this->isBorrowed) {
+            $status = " на руках";
+        }
+        $class = "card-item";
+        if ($this->isBorrowed) {
+            $class .= " borrowed";
+        }
+        return "<div class='$class'><b>$t</b> — $a • " . $this->getType()
+            . " <small>Возраст: " . $this->getAge() . " лет$status</small></div>";
     }
 }
 
@@ -80,11 +84,16 @@ class Magazine extends MediaItem implements Renderable {
 
     public function render() {
         $t = htmlspecialchars($this->title);
-        $b = $this->isBorrowed ? " на руках" : "";
-        return "<div class='card-item" . ($this->isBorrowed ? " borrowed" : "") . "'>"
-            . "📰 <b>{$t}</b> • {$this->getType()} №{$this->number}"
-            . " <small>Возраст: {$this->getAge()} лет{$b}</small>"
-            . "</div>";
+        $status = "";
+        if ($this->isBorrowed) {
+            $status = " на руках";
+        }
+        $class = "card-item";
+        if ($this->isBorrowed) {
+            $class .= " borrowed";
+        }
+        return "<div class='$class'><b>$t</b> • " . $this->getType() . " №" . $this->number
+            . " <small>Возраст: " . $this->getAge() . " лет$status</small></div>";
     }
 }
 
@@ -101,11 +110,16 @@ class Dvd extends MediaItem implements Renderable {
 
     public function render() {
         $t = htmlspecialchars($this->title);
-        $b = $this->isBorrowed ? " на руках" : "";
-        return "<div class='card-item" . ($this->isBorrowed ? " borrowed" : "") . "'>"
-            . "📀 <b>{$t}</b> • {$this->getType()} {$this->duration} мин"
-            . " <small>Возраст: {$this->getAge()} лет{$b}</small>"
-            . "</div>";
+        $status = "";
+        if ($this->isBorrowed) {
+            $status = " на руках";
+        }
+        $class = "card-item";
+        if ($this->isBorrowed) {
+            $class .= " borrowed";
+        }
+        return "<div class='$class'>📀 <b>$t</b> • " . $this->getType() . " " . $this->duration . " мин"
+            . " <small>Возраст: " . $this->getAge() . " лет$status</small></div>";
     }
 }
 
@@ -126,7 +140,9 @@ class Library {
     public function search($query) {
         $result = [];
         foreach ($this->items as $key => $item) {
-            if ($item->matches(trim($query))) $result[$key] = $item;
+            if ($item->matches(trim($query))) {
+                $result[$key] = $item;
+            }
         }
         return $result;
     }
@@ -135,18 +151,24 @@ class Library {
 
     // статистика считаем по типам через instanceof
     public function stats() {
-        $s = ["book" => 0, "magazine" => 0, "dvd" => 0];
+        $books = 0;
+        $magazines = 0;
+        $dvds = 0;
         foreach ($this->items as $item) {
-            if ($item instanceof Book) $s["book"]++;
-            elseif ($item instanceof Magazine) $s["magazine"]++;
-            elseif ($item instanceof Dvd) $s["dvd"]++;
+            if ($item instanceof Book) $books++;
+            elseif ($item instanceof Magazine) $magazines++;
+            elseif ($item instanceof Dvd) $dvds++;
         }
-        return $s;
+        return array("book" => $books, "magazine" => $magazines, "dvd" => $dvds);
     }
 
     // сортировка по году usort меняет массив на месте
     public function sortByYear() {
-        usort($this->items, fn($a, $b) => $a->year <=> $b->year);
+        usort($this->items, function($a, $b) {
+            if ($a->year < $b->year) return -1;
+            if ($a->year > $b->year) return 1;
+            return 0;
+        });
     }
 
     // сохраняем в json и обязательно пишем поле type
@@ -156,8 +178,7 @@ class Library {
         foreach ($this->items as $item) {
             $data[] = $this->itemToArray($item);
         }
-        file_put_contents($this->file,
-            json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        file_put_contents($this->file, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     }
 
     public function load() {
@@ -165,34 +186,35 @@ class Library {
         $data = json_decode(file_get_contents($this->file), true);
         foreach ($data ?? [] as $a) {
             if ($a["type"] === "book") {
-                $this->items[] = new Book($a["title"], $a["year"], $a["author"]);
+                $item = new Book($a["title"], $a["year"], $a["author"]);
             } elseif ($a["type"] === "magazine") {
-                $this->items[] = new Magazine($a["title"], $a["year"], $a["number"]);
+                $item = new Magazine($a["title"], $a["year"], $a["number"]);
             } elseif ($a["type"] === "dvd") {
-                $this->items[] = new Dvd($a["title"], $a["year"], $a["duration"]);
+                $item = new Dvd($a["title"], $a["year"], $a["duration"]);
             }
             // статус выдачи тоже восстанавливаем если был
             if (!empty($a["borrowed"])) {
-                end($this->items)->toggleBorrow();
+                $item->toggleBorrow();
             }
+            $this->items[] = $item;
         }
     }
 
     // объект превращаем в массив для json
     private function itemToArray(MediaItem $item) {
-        $base = [
+        $base = array(
             "title" => $item->title,
             "year" => $item->year,
-            "borrowed" => $item->isBorrowed,
-        ];
+            "borrowed" => $item->isBorrowed
+        );
         if ($item instanceof Book) {
-            return ["type" => "book", "author" => $item->author] + $base;
+            return array_merge(array("type" => "book", "author" => $item->author), $base);
         }
         if ($item instanceof Magazine) {
-            return ["type" => "magazine", "number" => $item->number] + $base;
+            return array_merge(array("type" => "magazine", "number" => $item->number), $base);
         }
         if ($item instanceof Dvd) {
-            return ["type" => "dvd", "duration" => $item->duration] + $base;
+            return array_merge(array("type" => "dvd", "duration" => $item->duration), $base);
         }
         return $base;
     }
@@ -284,6 +306,7 @@ $stats = $lib->stats();
         <button>Добавить</button>
     </form>
 
+    <!-- статистика -->
     <p class="stats">
         Найдено изданий: <b><?= count($found) ?></b>
         (всего в библиотеке: <?= $lib->count() ?> —
@@ -296,7 +319,11 @@ $stats = $lib->stats();
     <?php foreach ($found as $key => $item): ?>
         <?= $item->render() ?>
         <a href="?borrow=<?= $key ?>&q=<?= urlencode($query) ?>">
-            <?= $item->isBorrowed ? "Вернуть" : "Выдать" ?>
+            <?php if ($item->isBorrowed): ?>
+                Вернуть
+            <?php else: ?>
+                Выдать
+            <?php endif; ?>
         </a>
     <?php endforeach; ?>
 
